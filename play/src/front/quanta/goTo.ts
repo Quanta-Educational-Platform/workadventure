@@ -62,11 +62,15 @@ function walkBeside(scene: GameScene, at: { x: number; y: number }, direction: n
     const allowed = freeTile(map.getCollisionGrid({ emitMapChangedEvent: false }), occupied, (candidate) =>
         scene.isPositionAllowedForCurrentUser(toPixels(candidate)),
     );
-    const targetZones = listenerZonesOf(gameMapAreas?.getAreasOnPosition(at, AREA_FEET_OFFSET_Y) ?? []);
+    const targetAreas = gameMapAreas?.getAreasOnPosition(at, AREA_FEET_OFFSET_Y) ?? [];
+    const targetZones = listenerZonesOf(targetAreas);
+    // An area the person already stands in opens nothing new beside them: an office or classroom is one call or zone
+    // from wall to wall, and no tile in it would count as quiet.
+    const shared = new Set(targetAreas.map((area) => area.id));
     const tile = tileBeside(
         toTile(at),
         facingOf(direction),
-        (candidate) => allowed(candidate) && quietToStandIn(areasAt(candidate)),
+        (candidate) => allowed(candidate) && quietToStandIn(areasAt(candidate).filter((area) => !shared.has(area.id))),
         (candidate) => listenerZonesOf(areasAt(candidate)) === targetZones,
     );
     // Rather stay put than land somewhere that broadcasts or opens something.

@@ -13,6 +13,9 @@ const AHEAD: Record<Facing, Tile> = {
  * end up face to face where the map allows; then the ring around those. Tiles `preferred` says yes to come first.
  * Undefined when nothing around is free.
  */
+/** How far (in tiles) Go to looks for a free tile around someone before it gives up. */
+const RING_MAX = 6;
+
 export function tileBeside(
     target: Tile,
     facing: Facing,
@@ -31,9 +34,10 @@ export function tileBeside(
         { x: -ahead.x + side.x, y: -ahead.y + side.y },
         { x: -ahead.x - side.x, y: -ahead.y - side.y },
     ];
+    // Rings out to RING_MAX: someone seated at a long table has only chairs and the table within two tiles.
     const ring: Tile[] = [];
-    for (let dy = -2; dy <= 2; dy++)
-        for (let dx = -2; dx <= 2; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === 2) ring.push({ x: dx, y: dy });
+    for (let dy = -RING_MAX; dy <= RING_MAX; dy++)
+        for (let dx = -RING_MAX; dx <= RING_MAX; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) >= 2) ring.push({ x: dx, y: dy });
     // Nearest first; ties go to the side the target faces.
     ring.sort(
         (a, b) =>

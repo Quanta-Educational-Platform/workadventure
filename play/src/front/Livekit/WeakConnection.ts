@@ -44,6 +44,21 @@ function setRoomWeak(room: object, weak: boolean): void {
     });
 }
 
+// quanta: forces this browser's own verdict to weak from the console (`quantaForceWeakLink(true)`, `(false)` to end it),
+// for checking the notice and the camera step-down: browser throttling and headless cameras can't make LiveKit rate a
+// link Poor. It joins the same set a real verdict does, so everything reacts exactly as it would; it only ever lowers
+// this person's own video.
+const forcedWeak = {};
+
+function forceWeakLink(weak: boolean): void {
+    setRoomWeak(forcedWeak, weak);
+    if (!weak) linkRecoveredStore.update((count) => count + 1);
+}
+
+if (typeof window !== "undefined") {
+    (window as unknown as { quantaForceWeakLink?: typeof forceWeakLink }).quantaForceWeakLink = forceWeakLink;
+}
+
 let heldUntil = 0;
 
 /** A link test fills the link on purpose: what this browser's link looks like meanwhile is no verdict on it. */
