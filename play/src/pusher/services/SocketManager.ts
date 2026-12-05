@@ -68,6 +68,7 @@ import {
     restoreModeratedRoom,
     publicRoomName,
     setRoomSpaceLookup,
+    chatSilenced,
 } from "../quanta/roomModeration";
 import { FRONT_ENVIRONMENT_VARIABLES } from "../enums/EnvironmentVariable";
 import { PusherRoom } from "../models/PusherRoom";
@@ -1646,6 +1647,10 @@ export class SocketManager implements ZoneEventListener {
         const isRecordingQuery = queryCase === "startRecording" || queryCase === "stopRecording";
         if (isRecordingQuery && !socketData.canRecord) {
             throw new Error("You are not allowed to record");
+        }
+        // quanta: a poll or a question reaches the whole class as a message does, so a teacher's chat mute holds it too.
+        if ((queryCase === "createPoll" || queryCase === "askQuestion") && chatSilenced(client)) {
+            throw new Error("Your chat is muted by the teacher.");
         }
 
         const answer = await space.query.send(

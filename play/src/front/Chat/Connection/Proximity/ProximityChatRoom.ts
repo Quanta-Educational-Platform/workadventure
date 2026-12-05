@@ -24,6 +24,7 @@ import {
 import { receiveRoomActivity } from "../../../quanta/roomActivity";
 import { RoomChatOutbox } from "../../../quanta/roomChatOutbox";
 import { QL } from "../../../quanta/i18n";
+import { moderationInView, studentViewStore } from "../../../quanta/studentView";
 import { openModerationModal } from "../../../Components/Moderation/openModerationModal";
 import type {
     AnyKindOfUser,
@@ -200,14 +201,15 @@ export class ProximityChatRoom implements ChatRoom {
     // One store per slice, set only when the slice changed: a raised hand must not rebuild the polls.
     private readonly pollsStore = writable<SpaceState["polls"]>({});
     private readonly questionsStore = writable<SpaceState["questions"]>({});
+    // Student view (studentViewStore) offers staff what a student is offered, so it is an input of each.
     readonly pollItems: Readable<readonly ChatPollItem[]> = derived(
-        [this.pollsStore, this.spaceUsersStore],
+        [this.pollsStore, this.spaceUsersStore, studentViewStore],
         ([$polls, $users]) => this.createPollItems($polls, $users),
     );
-    readonly canModerateQuestions: Readable<boolean> = derived(this.spaceUsersStore, (users) =>
+    readonly canModerateQuestions: Readable<boolean> = derived([this.spaceUsersStore, studentViewStore], ([users]) =>
         this.computeCanModerateQuestions(users),
     );
-    readonly canDeleteQuestions: Readable<boolean> = derived(this.spaceUsersStore, (users) =>
+    readonly canDeleteQuestions: Readable<boolean> = derived([this.spaceUsersStore, studentViewStore], ([users]) =>
         this.computeCanDeleteAnyQuestion(users),
     );
     readonly qaItems: Readable<readonly ChatQuestionItem[]> = derived(
@@ -260,6 +262,11 @@ export class ProximityChatRoom implements ChatRoom {
     /** quanta: this account as the room's server knows it, from its last snapshot: a group's own member. */
     private roomChatSelf: string | undefined;
     readonly chatMutedByTeacher = writable(false);
+    // The class chat as last shown, shown again when staff switch student view on or off.
+    private lastRoomSnapshot: RoomSnapshot | undefined;
+    private readonly stopStudentViewWatch = studentViewStore.subscribe(() => {
+        if (this.lastRoomSnapshot) this.renderRoomChat(this.lastRoomSnapshot);
+    });
     /** quanta: the room server's word on what was just sent (too fast, refused), shown by the composer. */
     readonly chatNotice = writable<string | undefined>(undefined);
     readonly canSendMessages = derived(this.chatMutedByTeacher, (muted) => !muted);
@@ -377,7 +384,10 @@ export class ProximityChatRoom implements ChatRoom {
         this.kind = writable(kind);
         this.typingMembers = writable([]);
         this.pollCreation = {
-            canCreate: derived(this.isChatDisabled, canCreateProximityContent),
+            canCreate: derived(
+                [this.isChatDisabled, this.chatMutedByTeacher],
+                ([disabled, muted]) => canCreateProximityContent(disabled) && !muted,
+            ),
             supportedKinds: ["open", "closed"],
             limits: {
                 questionMaxLength: 340,
@@ -388,7 +398,10 @@ export class ProximityChatRoom implements ChatRoom {
             create: (options) => this.createPoll(options),
         };
         this.questionCreation = {
-            canCreate: derived(this.isChatDisabled, canCreateProximityContent),
+            canCreate: derived(
+                [this.isChatDisabled, this.chatMutedByTeacher],
+                ([disabled, muted]) => canCreateProximityContent(disabled) && !muted,
+            ),
             maxLength: 500,
             create: (options) => this.createQuestion(options),
         };
@@ -437,6 +450,8 @@ export class ProximityChatRoom implements ChatRoom {
 
     /** quanta: the room chat as last heard, in place of whatever was shown; its direct messages go to theirs. */
     private renderRoomChat(snapshot: RoomSnapshot): void {
+        this.lastRoomSnapshot = snapshot;
+        const canModerate = moderationInView(snapshot.canModerate, get(studentViewStore));
         const { muted, notice } = roomChatStatus(snapshot);
         const attachments = [...this.messages].filter((message) => message.attachment);
         this.messages.clear();
@@ -464,7 +479,7 @@ export class ProximityChatRoom implements ChatRoom {
                 entry.sender === snapshot.self,
                 chatFileContent(entry.body).type ?? "proximity",
             );
-            message.canDelete.set(snapshot.canModerate || message.isMyMessage);
+            message.canDelete.set(canModerate || message.isMyMessage);
             message.onRemove = () => this.sendRoomCommand({ op: "delete", id: entry.id });
             message.isModified.set(entry.edited === true);
             message.canReact.set(!silenced);
@@ -472,7 +487,7 @@ export class ProximityChatRoom implements ChatRoom {
             message.mentions.set(entry.mentions ?? []);
             if (conversation === undefined) {
                 message.isPinned.set(pinned.has(entry.id));
-                message.canPin.set(snapshot.canModerate);
+                message.canPin.set(canModerate);
                 message.onPin = (on) => this.pinRoomMessage(entry.id, on);
             }
             message.roomReactions.set(
@@ -513,7 +528,7 @@ export class ProximityChatRoom implements ChatRoom {
         });
         pinnedMessagesStore.set({
             pins: snapshot.pins ?? [],
-            canPin: snapshot.canModerate,
+            canPin: canModerate,
             unpin: (id) => this.pinRoomMessage(id, false),
         });
         this.chatMutedByTeacher.set(muted);
@@ -1120,7 +1135,7 @@ export class ProximityChatRoom implements ChatRoom {
     }
 
     private isCurrentUserAdmin(user: SpaceUserExtended | undefined): boolean {
-        return (user?.tags ?? this.tags).includes("admin");
+        return moderationInView((user?.tags ?? this.tags).includes("admin"), get(studentViewStore));
     }
 
     private addUnreadQuestionIds(questionIds: string[]): void {
@@ -2332,6 +2347,7 @@ export class ProximityChatRoom implements ChatRoom {
     }
 
     public destroy(): void {
+        this.stopStudentViewWatch();
         this.spaceMessageSubscription?.unsubscribe();
         this.moderationBridgeAbortController?.abort();
         this.spaceIsTypingSubscription?.unsubscribe();

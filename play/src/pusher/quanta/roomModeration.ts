@@ -62,6 +62,13 @@ function person(socket: PusherWebSocket): RoomPerson {
     const data = socket.getUserData();
     return { id: data.userUuid, name: publicRoomName(data), staff: data.tags.includes("admin") };
 }
+/** Whether a teacher muted this person in the class chat, or removed them: what they may not post to the whole room. */
+export function chatSilenced(socket: PusherWebSocket): boolean {
+    const data = socket.getUserData();
+    if (!data.world || data.tags.includes("admin")) return false;
+    const session = roomSessions.get(roomOf(socket));
+    return session.removed.has(data.userUuid) || session.muted.has(data.userUuid);
+}
 function terminate(socket: PusherWebSocket, reason: string): void {
     terminators.get(socket)?.(socket, 1008, reason);
 }

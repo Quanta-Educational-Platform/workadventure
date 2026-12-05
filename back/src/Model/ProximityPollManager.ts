@@ -62,7 +62,8 @@ export class ProximityPollManager {
 
     public close(sender: SpaceUser, pollId: string, closingMessage?: string): void {
         const poll = this.getPoll(pollId);
-        this.assertCreator(poll, sender, "Only poll creators can close a poll");
+        // quanta: course staff may close anyone's poll, as they may delete it.
+        if (!isAdmin(sender)) this.assertCreator(poll, sender, "Only poll creators or admins can close a poll");
         if (poll.end) {
             return;
         }

@@ -22,7 +22,7 @@ export type ProximityChatPollOptions = {
     poll: ProximityPoll;
     currentVoterId: string;
     sender: AnyKindOfUser | undefined;
-    /** quanta: course staff may delete anyone's poll, as they may anyone's message or question. */
+    /** quanta: course staff may close and delete anyone's poll, as they may anyone's message or question. */
     canDeleteAny?: boolean;
     spaceState: Pick<SpaceStateManager, "votePoll" | "closePoll" | "deletePoll">;
 };
@@ -101,13 +101,11 @@ export class ProximityChatPoll implements ChatPollItem {
     }
 
     end(): Promise<void> {
-        const permissionError = this.getCreatorPermissionError("Only the poll creator can close this poll");
-        if (permissionError) {
-            return Promise.reject(permissionError);
-        }
-
         if (this.poll.end !== undefined) {
             return Promise.resolve();
+        }
+        if (!this.computeCanEnd()) {
+            return Promise.reject(new ProximityPollPermissionError("Only the poll creator or staff can close this poll"));
         }
 
         return this.spaceState.closePoll(this.id);
@@ -121,14 +119,6 @@ export class ProximityChatPoll implements ChatPollItem {
         return this.spaceState.deletePoll(this.id);
     }
 
-    private getCreatorPermissionError(message: string): ProximityPollPermissionError | undefined {
-        if (this.poll.senderId === this.currentVoterId) {
-            return undefined;
-        }
-
-        return new ProximityPollPermissionError(message);
-    }
-
     private computeState(): ChatPollState {
         return computeProximityPollState(this.poll, this.currentVoterId);
     }
@@ -138,7 +128,7 @@ export class ProximityChatPoll implements ChatPollItem {
     }
 
     private computeCanEnd(): boolean {
-        return this.poll.senderId === this.currentVoterId && this.poll.end === undefined;
+        return (this.poll.senderId === this.currentVoterId || this.canDeleteAny) && this.poll.end === undefined;
     }
 
     private computeCanDelete(): boolean {
