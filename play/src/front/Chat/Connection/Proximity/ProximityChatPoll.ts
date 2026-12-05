@@ -114,9 +114,8 @@ export class ProximityChatPoll implements ChatPollItem {
     }
 
     remove(): Promise<void> {
-        const permissionError = this.getCreatorPermissionError("Only the poll creator can delete this poll");
-        if (permissionError) {
-            return Promise.reject(permissionError);
+        if (!this.computeCanDelete()) {
+            return Promise.reject(new ProximityPollPermissionError("Only the poll creator or staff can delete this poll"));
         }
 
         return this.spaceState.deletePoll(this.id);
