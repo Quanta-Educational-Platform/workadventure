@@ -116,13 +116,22 @@ export class MobileJoystick extends VirtualJoystick {
 
     /** quanta: back to its corner, where it waits to be used. */
     public rest(): void {
-        this.enable = false;
+        this.letGo();
         if (this.setimeout) clearTimeout(this.setimeout);
         this.setimeout = null;
         this.placeAtRest();
         this.setRestAlpha(REST_ALPHA);
         this.visible = true;
         if (this.scene instanceof DirtyScene) this.scene.markDirty();
+    }
+
+    /**
+     * quanta: rex clears its keys when turned off but sends no "update", so whoever reads the keys kept the last way
+     * held, and the finger's own lift no longer reaches it: a second finger on the map left the woka walking into a wall.
+     */
+    private letGo(): void {
+        this.enable = false;
+        this.emit("update");
     }
 
     private setRestAlpha(alpha: number): void {
@@ -166,7 +175,7 @@ export class MobileJoystick extends VirtualJoystick {
             return;
         }
         // The joystick is not used by the player
-        this.enable = false;
+        this.letGo();
 
         // After the timeout, disable the joystick
         if (this.setimeout) clearTimeout(this.setimeout);

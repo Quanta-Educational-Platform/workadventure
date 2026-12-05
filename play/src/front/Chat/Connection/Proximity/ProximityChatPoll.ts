@@ -22,6 +22,8 @@ export type ProximityChatPollOptions = {
     poll: ProximityPoll;
     currentVoterId: string;
     sender: AnyKindOfUser | undefined;
+    /** quanta: course staff may delete anyone's poll, as they may anyone's message or question. */
+    canDeleteAny?: boolean;
     spaceState: Pick<SpaceStateManager, "votePoll" | "closePoll" | "deletePoll">;
 };
 
@@ -29,6 +31,7 @@ export type ProximityChatPollUpdate = {
     poll: ProximityPoll;
     currentVoterId: string;
     sender: AnyKindOfUser | undefined;
+    canDeleteAny?: boolean;
 };
 
 export class ProximityChatPoll implements ChatPollItem {
@@ -43,6 +46,7 @@ export class ProximityChatPoll implements ChatPollItem {
 
     private poll: ProximityPoll;
     private currentVoterId: string;
+    private canDeleteAny: boolean;
     private readonly spaceState: ProximityChatPollOptions["spaceState"];
     private readonly stateStore: Writable<ChatPollState>;
     private readonly canVoteStore: Writable<boolean>;
@@ -55,6 +59,7 @@ export class ProximityChatPoll implements ChatPollItem {
         this.date = new Date(options.poll.createdAt);
         this.poll = options.poll;
         this.currentVoterId = options.currentVoterId;
+        this.canDeleteAny = options.canDeleteAny ?? false;
         this.spaceState = options.spaceState;
 
         this.stateStore = writable(this.computeState());
@@ -70,11 +75,17 @@ export class ProximityChatPoll implements ChatPollItem {
     update(update: ProximityChatPollUpdate): void {
         this.sender = update.sender;
         // The space state keeps an unchanged poll's object: nothing to recompute, nothing to re-render.
-        if (update.poll === this.poll && update.currentVoterId === this.currentVoterId) {
+        const canDeleteAny = update.canDeleteAny ?? false;
+        if (
+            update.poll === this.poll &&
+            update.currentVoterId === this.currentVoterId &&
+            canDeleteAny === this.canDeleteAny
+        ) {
             return;
         }
         this.poll = update.poll;
         this.currentVoterId = update.currentVoterId;
+        this.canDeleteAny = canDeleteAny;
         this.stateStore.set(this.computeState());
         this.canVoteStore.set(this.computeCanVote());
         this.canEndStore.set(this.computeCanEnd());
@@ -132,6 +143,6 @@ export class ProximityChatPoll implements ChatPollItem {
     }
 
     private computeCanDelete(): boolean {
-        return this.poll.senderId === this.currentVoterId;
+        return this.poll.senderId === this.currentVoterId || this.canDeleteAny;
     }
 }

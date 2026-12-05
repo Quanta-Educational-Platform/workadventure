@@ -7,7 +7,7 @@ import {
     proximityPollSchema,
 } from "@workadventure/shared-utils";
 import type { SpaceStateHost } from "./SpaceStateHost";
-import { voterIdOf } from "./SpaceStateHost";
+import { isAdmin, voterIdOf } from "./SpaceStateHost";
 
 /**
  * Owns the `polls` of a space's state. Ids and timestamps are generated here and every action is attributed to
@@ -76,7 +76,9 @@ export class ProximityPollManager {
     }
 
     public delete(sender: SpaceUser, pollId: string): void {
-        this.assertCreator(this.getPoll(pollId), sender, "Only poll creators can delete a poll");
+        const poll = this.getPoll(pollId);
+        // quanta: course staff may delete anyone's poll, as they may anyone's question.
+        if (!isAdmin(sender)) this.assertCreator(poll, sender, "Only poll creators or admins can delete a poll");
         this.space.updateState((state) => {
             delete state.polls[pollId];
         });

@@ -951,6 +951,7 @@ export class ProximityChatRoom implements ChatRoom {
         }
         const activePollIds = new Set<string>();
         const currentVoterId = this.getCurrentVoterId(users);
+        const canDeleteAny = this.isCurrentUserAdmin(this.getCurrentSpaceUser(users));
 
         const pollItems = sortByCreatedAt(polls).map((poll) => {
             activePollIds.add(poll.id);
@@ -958,11 +959,17 @@ export class ProximityChatRoom implements ChatRoom {
             const existingPoll = this.proximityPolls.get(poll.id);
 
             if (existingPoll) {
-                existingPoll.update({ poll, currentVoterId, sender });
+                existingPoll.update({ poll, currentVoterId, sender, canDeleteAny });
                 return existingPoll;
             }
 
-            const proximityPoll = new ProximityChatPoll({ poll, currentVoterId, sender, spaceState: space.state });
+            const proximityPoll = new ProximityChatPoll({
+                poll,
+                currentVoterId,
+                sender,
+                canDeleteAny,
+                spaceState: space.state,
+            });
             this.proximityPolls.set(poll.id, proximityPoll);
             return proximityPoll;
         });
