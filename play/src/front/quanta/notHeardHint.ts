@@ -1,6 +1,6 @@
 // quanta: when to tell someone that nobody hears them (notHeard.ts). The check only reads the browser's volume meter
-// while the microphone is on and nobody is in earshot; nothing is recorded or sent. A microphone that is off isn't
-// opened for it.
+// while the microphone is on and nobody is in earshot; nothing of the sound is recorded or sent, only that the hint
+// showed. A microphone that is off isn't opened for it.
 import { derived, readable, writable, type Unsubscriber } from "svelte/store";
 import { chatNotificationStore } from "../Stores/ProximityNotificationStore";
 import { coWebsites } from "../Stores/CoWebsiteStore";
@@ -14,6 +14,7 @@ import {
     requestedMicrophoneState,
     silentStore,
 } from "../Stores/MediaStore";
+import { analyticsClient } from "../Administration/AnalyticsClient";
 import { NotHeardHint } from "./notHeard";
 import { selfOnAirStore } from "./speakingToClass";
 
@@ -62,8 +63,13 @@ export const notHeardHintStore = readable(false, (set) => {
             return;
         }
         // Reading the meter only while someone may need telling. A hidden tab wouldn't show the hint anyway.
+        let shown = false;
         stopMeter = localVolumeStore.subscribe((bands) => {
-            if (document.visibilityState === "visible") set(hint.update(Date.now(), true, bands));
+            if (document.visibilityState !== "visible") return;
+            const up = hint.update(Date.now(), true, bands);
+            if (up && !shown) analyticsClient.trackAdminEvent("media.not_heard.hint_shown");
+            shown = up;
+            set(up);
         });
     });
     const stopDismissed = dismissed.subscribe((count) => {

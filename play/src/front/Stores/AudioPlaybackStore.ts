@@ -1,5 +1,6 @@
 import type { Readable, Unsubscriber } from "svelte/store";
 import { get, writable } from "svelte/store";
+import { analyticsClient } from "../Administration/AnalyticsClient";
 
 export type AudioPlaybackRetry = () => void | Promise<void>;
 
@@ -53,6 +54,21 @@ export function createAudioPlaybackStore(): AudioPlaybackStore {
 }
 
 export const audioPlaybackStore = createAudioPlaybackStore();
+
+// quanta: the browser refusing to start the room's sound is logged, and how long until a click let it play: a listener
+// who hears nothing seldom says so.
+let playbackBlockedSince: number | undefined;
+// A singleton for the page's lifetime.
+// eslint-disable-next-line svelte/no-ignored-unsubscribe
+audioPlaybackStore.subscribe((retries) => {
+    if (retries.size > 0 && playbackBlockedSince === undefined) {
+        playbackBlockedSince = Date.now();
+        analyticsClient.trackAdminEvent("media.audio_playback.blocked");
+    } else if (retries.size === 0 && playbackBlockedSince !== undefined) {
+        analyticsClient.trackAdminEvent("media.audio_playback.resumed", { durationMs: Date.now() - playbackBlockedSince });
+        playbackBlockedSince = undefined;
+    }
+});
 
 let blockedLatchUnregister: Unsubscriber | undefined;
 

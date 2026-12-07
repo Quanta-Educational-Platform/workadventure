@@ -1578,11 +1578,47 @@ export const ANALYTICS_EVENTS = {
       reason: z
         .string()
         .optional()
-        .describe("What went wrong with the device."),
+        .describe(
+          "What went wrong with the device: no_device, device_constraint, media_devices_unavailable, or (Quanta) device_busy (held by another application), aborted, overconstrained, other.",
+        ),
+      errorName: z
+        .string()
+        .optional()
+        .describe("Quanta: the browser's name for the error, for the reasons the room shows no hint for."),
     }),
     description:
       "A camera or microphone failed. Counted as an experience issue.",
   }),
+
+  "media.audio_playback.blocked": signal(
+    "Quanta: the browser refused to start the room's sound until the page is clicked (autoplay policy).",
+  ),
+
+  "media.audio_playback.resumed": event({
+    properties: z.object({
+      durationMs: z
+        .number()
+        .nonnegative()
+        .describe("How long the room's sound waited for a click."),
+    }),
+    description:
+      "Quanta: the sound media.audio_playback.blocked reported may play again.",
+  }),
+
+  "media.microphone.no_input": event({
+    properties: z.object({
+      durationMs: z
+        .number()
+        .nonnegative()
+        .describe("How long the microphone had been on, all of it silent."),
+    }),
+    description:
+      "Quanta: a microphone turned on gave nothing but digital silence for a minute (a headset or hardware mute, the wrong input). Once per switch-on; level only.",
+  }),
+
+  "media.not_heard.hint_shown": signal(
+    "Quanta: the room told someone talking with their microphone on that nobody is in earshot.",
+  ),
 
   "settings.microphone.changed": event({
     properties: settingValueProperties,

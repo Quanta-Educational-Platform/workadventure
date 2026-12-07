@@ -29,6 +29,7 @@ import {
 } from "../Stores/MyMediaStore";
 import { errorScreenStore } from "../Stores/ErrorScreenStore";
 import { startCallStats } from "./callStats";
+import { startMicSilenceWatch } from "./micSilence";
 import { pageLeaving, watchPageLeave } from "./pageLeave";
 import { quantaCameraAwakeStore } from "./cameraAwake";
 import { roomOverlayStore, tileMenuOpenStore } from "./roomOverlay";
@@ -121,6 +122,7 @@ export function startRoomBridge(): void {
 
     // For the stay's session report: drops of the room's connection, and the call's quality.
     startCallStats(post);
+    startMicSilenceWatch();
 
     let ready = false;
     // Singletons for the page's lifetime, like the stores they read.

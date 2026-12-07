@@ -771,11 +771,27 @@ function classifyMediaAccessError(error: unknown): MediaAccessIssue | null {
     return null;
 }
 
-function trackMediaAccessIssue(kind: MediaDeviceAnalyticsKind, issue: MediaAccessIssue | null): void {
+/** quanta: failures the room shows no hint for are still logged, so "my camera doesn't work" can be looked up. */
+function unhintedMediaReason(name: string): string {
+    // Held by another application (Zoom, Teams; Windows), or the driver failed.
+    if (name === "NotReadableError" || name === "TrackStartError") return "device_busy";
+    if (name === "AbortError") return "aborted";
+    if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") return "overconstrained";
+    return "other";
+}
+
+function trackMediaAccessIssue(kind: MediaDeviceAnalyticsKind, issue: MediaAccessIssue | null, error?: unknown): void {
     if (issue === "permission_denied") {
         analyticsClient.trackAdminEvent("media.permission_denied", { kind, reason: issue });
     } else if (issue === "no_device") {
         analyticsClient.trackAdminEvent("media.device_error", { kind, reason: issue });
+    } else if (error !== undefined) {
+        const name = error instanceof Error ? error.name : typeof error;
+        analyticsClient.trackAdminEvent("media.device_error", {
+            kind,
+            reason: unhintedMediaReason(name),
+            errorName: name.slice(0, 60),
+        });
     }
 }
 
@@ -992,7 +1008,7 @@ async function runRawStreamUpdate(
                 );
                 emitCurrentStreamOrError(setIfCurrent, e);
                 const classified = classifyMediaAccessError(e);
-                trackMediaAccessIssue(mustRequestNewAudio ? "camera_microphone" : "camera", classified);
+                trackMediaAccessIssue(mustRequestNewAudio ? "camera_microphone" : "camera", classified, e);
                 // Only the camera: turning it off asks for the microphone alone, which turns the microphone off in
                 // its own turn if it fails too. A camera taken by another application (NotReadableError on Windows)
                 // must not cost the microphone.
@@ -1008,7 +1024,7 @@ async function runRawStreamUpdate(
                 console.info("Error. Unable to get microphone and/or camera access.", newConstraints, e);
                 emitCurrentStreamOrError(setIfCurrent, e);
                 if (mustRequestNewAudio) {
-                    trackMediaAccessIssue("microphone", classifyMediaAccessError(e));
+                    trackMediaAccessIssue("microphone", classifyMediaAccessError(e), e);
                     requestedMicrophoneState.disableMicrophone();
                     microphoneAccessIssueStore.set(classifyMediaAccessError(e));
                 }
