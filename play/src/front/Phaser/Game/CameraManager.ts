@@ -153,6 +153,8 @@ export class CameraManager extends EventEmitter {
     private refitHeldFor: string | undefined;
     // quanta: the person asked for the whole room (menu): shown whole, without filling the window, until the frame resizes.
     private showWhole = false;
+    // quanta: the person zoomed (buttons, wheel, pinch): their scale outlasts the frame resizing, until a refit.
+    private userZoomed = false;
 
     constructor(
         private scene: GameScene,
@@ -229,6 +231,7 @@ export class CameraManager extends EventEmitter {
         const key = this.fitKey();
         if (!force && !this.refitTimer && key === this.fittedRoom.key) return;
         this.showWhole = whole;
+        this.userZoomed = false;
         this.cancelRefitGlide();
         this.fittedRoom.key = key;
         this.fittedRoom.shown = viewKey(screen, insets);
@@ -293,6 +296,21 @@ export class CameraManager extends EventEmitter {
         if (this.buttonZoomAnimation) {
             if (resized) this.refitRoom();
             else this.glideBounds(insets);
+            return;
+        }
+
+        if (this.userZoomed) {
+            // A zoom someone chose stays as it is on screen through the frame's resize (full view to beside the page
+            // and back), no further out than the whole room; only the room's window moves.
+            const whole = this.wholeRoomZoomModifier(screen, insets);
+            this.cancelRefitGlide();
+            this.fittedRoom.key = key;
+            this.zoomAnimation?.onInterrupt();
+            this.zoomAnimation = undefined;
+            this.waScaleManager.maxZoomOut = whole;
+            const chosen = this.zoomModifierForScale(screen, shownZoom);
+            this.waScaleManager.setZoomModifier(Math.max(chosen, whole), this.camera);
+            this.glideBounds(insets);
             return;
         }
 
@@ -975,6 +993,7 @@ export class CameraManager extends EventEmitter {
      * Zooms the camera by a factor passed in parameter.
      */
     public zoomByFactor(zoomFactor: number, duration: number, callback?: () => void): void {
+        this.userZoomed = true;
         this.animateToZoomLevel(this.waScaleManager.zoomModifier * zoomFactor, duration, callback);
     }
 
@@ -987,6 +1006,7 @@ export class CameraManager extends EventEmitter {
         if (this.isZoomLocked()) {
             return;
         }
+        this.userZoomed = true;
 
         this.smoothButtonZoomTargetModifier = getRetargetedButtonZoomModifier(
             this.waScaleManager.zoomModifier,
@@ -1010,6 +1030,7 @@ export class CameraManager extends EventEmitter {
         if (this.isZoomLocked()) {
             return;
         }
+        this.userZoomed = true;
 
         this.smoothButtonZoomTargetModifier = undefined;
         this.smoothButtonZoomStartModifier = undefined;
