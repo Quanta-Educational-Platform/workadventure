@@ -1,4 +1,5 @@
 import * as Phaser from "phaser";
+import { QUANTA_UI } from "../../../../Enum/EnvironmentVariable";
 import type { AreaData, EntityData, WAMEntityData } from "@workadventure/map-editor";
 import * as Sentry from "@sentry/svelte";
 import type { EditMapCommandMessage } from "@workadventure/messages";
@@ -63,8 +64,12 @@ export class EntityEditorTool extends EntityRelatedEditorTool {
 
     public activate(): void {
         super.activate();
-        this.createAreaPreviews();
-        this.setAreaPreviewsVisibility(true);
+        // quanta: furnishing shows the room as it looks, not the zones' outlines and technical names over it (the
+        // Zones tab has them).
+        if (!QUANTA_UI) {
+            this.createAreaPreviews();
+            this.setAreaPreviewsVisibility(true);
+        }
         this.subscribeToEntityUpload();
         this.subscribeToModifyCustomEntityEventStore();
         this.subscribeToDeleteCustomEntityEventStore();

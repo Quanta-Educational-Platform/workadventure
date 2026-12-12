@@ -18,7 +18,7 @@ import {
 import { menuIconVisiblilityStore, userIsConnected } from "../../Stores/MenuStore";
 import { EnableCameraSceneName } from "../Login/EnableCameraScene";
 import { QUANTA_UI } from "../../Enum/EnvironmentVariable";
-import { prejoinPassed } from "../../quanta/prejoinGate";
+import { enteringToEdit, prejoinPassed } from "../../quanta/prejoinGate";
 import { LoginSceneName } from "../Login/LoginScene";
 import { PwaInstallSceneName } from "../Login/PwaInstallScene";
 import { SelectCharacterSceneName } from "../Login/SelectCharacterScene";
@@ -203,9 +203,10 @@ export class GameManager {
             return SelectCompanionSceneName;
         } else if (
             // quanta: the waiting room before every entry, as a call app's, but not again in the same tab
-            // (prejoinGate.ts); upstream shows the device page only until devices are saved.
+            // (prejoinGate.ts); upstream shows the device page only until devices are saved. A link that opens the
+            // map editor (Quanta's "Open in WA Editor") goes straight in, camera and microphone off.
             (QUANTA_UI
-                ? !prejoinPassed()
+                ? !prejoinPassed() && !enteringToEdit()
                 : preferredVideoInputDeviceId === undefined || preferredAudioInputDeviceId === undefined) &&
             !this.startRoom.skipCameraPage
         ) {
