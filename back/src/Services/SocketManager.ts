@@ -1040,6 +1040,12 @@ export class SocketManager {
     }
 
     public cleanupRoomIfEmpty(room: GameRoom): void {
+        // quanta: rooms are keyed by URL, so a late leave from a room that was already emptied and reopened (a
+        // replaced tab's stream times out 2 minutes later) would otherwise delete the live room under everyone in
+        // it: their positions stop reaching each other and new joiners reuse user ids.
+        if (this.resolvedRooms.get(room.roomUrl) !== room) {
+            return;
+        }
         if (room.isEmpty()) {
             this.roomsPromises.delete(room.roomUrl);
             this.resolvedRooms.get(room.roomUrl)?.destroy();
