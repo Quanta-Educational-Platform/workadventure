@@ -991,11 +991,9 @@
             role="toolbar"
             tabindex="-1"
         >
-            <!-- Its notices not over a tray or a menu opening above the dock, nor while furnishing the map (an editor
-                 link lands on the teacher's spot); the recording pill always. -->
+            <!-- Its notices not over a tray or a menu opening above the dock; the recording pill always. -->
             <OnAirStrip
                 noticesHidden={tray !== undefined ||
-                    $mapEditorModeStore ||
                     $activeSecondaryZoneActionBarStore === "emote" ||
                     $openedMenuStore === "profileMenu" ||
                     $popupStore.length > 0}

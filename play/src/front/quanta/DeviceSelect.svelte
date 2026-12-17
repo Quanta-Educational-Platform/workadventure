@@ -11,13 +11,10 @@
         selectedId: string | undefined;
         fallbackLabel: (index: number) => string;
         onselect: (deviceId: string) => void;
-        /** Called instead of opening while the browser has not named the devices yet (no permission). */
-        onunnamed?: () => void;
         testId?: string;
     }
 
-    let { icon, label, devices, selectedId, fallbackLabel, onselect, onunnamed, testId }: Props = $props();
-    let unnamed = $derived(devices.every((device) => !device.label));
+    let { icon, label, devices, selectedId, fallbackLabel, onselect, testId }: Props = $props();
 
     let open = $state(false);
     let button: HTMLButtonElement | undefined = $state();
@@ -43,10 +40,7 @@
         aria-label={label}
         title={current}
         data-testid={testId}
-        onclick={() => {
-            if (unnamed && onunnamed) onunnamed();
-            else open = !open;
-        }}
+        onclick={() => (open = !open)}
     >
         <Icon name={icon} size={20} />
         <span>{current}</span>

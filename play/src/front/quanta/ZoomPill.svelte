@@ -42,7 +42,7 @@
     .quanta-zoom-pill {
         position: fixed;
         z-index: 900;
-        right: calc(24px + var(--quanta-chat-map, 0px) + var(--quanta-editor-w, 0px));
+        right: calc(24px + var(--quanta-chat-map, 0px));
         /* Above a notice that reaches across to it (QuantaDock.svelte measures it). */
         bottom: max(calc(108px + var(--quanta-chat-below, 0px)), var(--quanta-zoom-lift, 0px));
         transition: bottom 0.18s ease;

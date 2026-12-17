@@ -286,7 +286,6 @@ export class GameRoom implements BrothersFinder {
         // Check if there's a stale connection from the same browser tab and kill it immediately
         // This prevents "ghost" users appearing when a user reconnects after a network disruption
         const tabId = joinRoomMessage.tabId;
-        let replacedUserId: number | undefined;
         if (tabId) {
             const tabKey = `${joinRoomMessage.userUuid}_${tabId}`;
             const existingUser = this.usersByTabKey.get(tabKey);
@@ -294,7 +293,6 @@ export class GameRoom implements BrothersFinder {
                 console.info(
                     `Detected reconnection from same tab for user ${joinRoomMessage.userUuid}. Killing stale connection.`,
                 );
-                replacedUserId = existingUser.id;
                 // Remove the stale user from the room
                 this.leave(existingUser);
                 endUserConnectionWithReason(
@@ -351,12 +349,6 @@ export class GameRoom implements BrothersFinder {
 
         this.updateUserGroup(user);
 
-        // quanta: ids only, never names; one line per join so a room's history can be read back from the logs.
-        console.info(
-            `[quanta] room join ${this._roomUrl} user=${user.id} uuid=${user.uuid} tab=${tabId ?? "-"} people=${this.users.size}` +
-                (replacedUserId !== undefined ? ` replaced=${replacedUserId}` : ""),
-        );
-
         // Notify admins
         for (const admin of this.admins) {
             admin.sendUserJoin(user.uuid, user.name, user.IPAddress);
@@ -397,7 +389,6 @@ export class GameRoom implements BrothersFinder {
         }
 
         this.users.delete(user.id);
-        console.info(`[quanta] room leave ${this._roomUrl} user=${user.id} uuid=${user.uuid} people=${this.users.size}`);
 
         const set = this.usersByUuid.get(user.uuid);
         if (set !== undefined) {

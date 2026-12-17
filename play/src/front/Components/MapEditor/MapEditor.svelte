@@ -16,23 +16,6 @@
     import MapEditorResizeHandle from "./MapEditorResizeHandle.svelte";
     import { mapEditorSideBarWidthStore } from "./MapEditorSideBarWidthStore";
     import { QUANTA_UI } from "../../Enum/EnvironmentVariable";
-    import { gameManager } from "../../Phaser/Game/GameManager";
-    import { mapEditorActivated } from "../../Stores/MenuStore";
-    import { QL } from "../../quanta/i18n";
-    import { LL } from "../../../i18n/i18n-svelte";
-    import IconX from "~icons/tabler/x";
-
-    // quanta: furniture and zones are the whole editor a teacher sees: one panel, a title, two tabs, a way out.
-    let simple = $derived(
-        QUANTA_UI &&
-            ($mapEditorSelectedToolStore === EditorToolName.EntityEditor ||
-                $mapEditorSelectedToolStore === EditorToolName.AreaEditor),
-    );
-
-    function equip(tool: EditorToolName) {
-        mapEditorVisibilityStore.set(true);
-        gameManager.getCurrentGameScene().getMapEditorModeManager()?.equipTool(tool);
-    }
 
     let mapEditor: HTMLElement;
 
@@ -68,19 +51,10 @@
                     ? Math.max(0, window.innerWidth - box.left)
                     : 0;
             container.style.setProperty("--quanta-chat-over", `${Math.round(over)}px`);
-            // The zoom column (ZoomPill.svelte) steps left of the open panel instead of sitting on its foot.
-            const panel = document.querySelector<HTMLElement>("#map-editor-right .sidebar")?.getBoundingClientRect();
-            document.documentElement.style.setProperty(
-                "--quanta-editor-w",
-                panel && panel.width > 0 ? `${Math.round(window.innerWidth - panel.left - 12)}px` : "0px",
-            );
         };
         place();
         const timer = setInterval(place, 400);
-        return () => {
-            clearInterval(timer);
-            document.documentElement.style.removeProperty("--quanta-editor-w");
-        };
+        return () => clearInterval(timer);
     });
 </script>
 
@@ -120,36 +94,6 @@
                 in:fly={{ x: 100, duration: 200, delay: 200 }}
                 out:fly={{ x: 100, duration: 200 }}
             >
-                {#if simple}
-                    <div class="q-editor-head" data-testid="quanta-editor-head">
-                        <h2>{$QL.furnishTitle()}</h2>
-                        <button
-                            type="button"
-                            class="q-editor-close"
-                            aria-label={$LL.mapEditor.sideBar.closeMapEditor()}
-                            data-testid="closeMapEditorButton"
-                            onclick={() => equip(EditorToolName.CloseMapEditor)}
-                        >
-                            <IconX font-size="20" />
-                        </button>
-                    </div>
-                    {#if $mapEditorActivated}
-                        <div class="q-editor-tabs" role="tablist">
-                            <button
-                                type="button"
-                                role="tab"
-                                class:on={$mapEditorSelectedToolStore === EditorToolName.EntityEditor}
-                                onclick={() => equip(EditorToolName.EntityEditor)}>{$QL.furnitureTab()}</button
-                            >
-                            <button
-                                type="button"
-                                role="tab"
-                                class:on={$mapEditorSelectedToolStore === EditorToolName.AreaEditor}
-                                onclick={() => equip(EditorToolName.AreaEditor)}>{$QL.zonesTab()}</button
-                            >
-                        </div>
-                    {/if}
-                {/if}
                 {#if $mapEditorSelectedToolStore === EditorToolName.TrashEditor}
                     <TrashEditor />
                 {/if}
