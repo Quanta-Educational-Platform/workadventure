@@ -9,7 +9,11 @@ import {
 import { isAndroid, isIOS } from "./DeviceUtils";
 import { codecPerformance, demotedCodecStore, retryGranted } from "./CodecPerformance";
 
-vi.mock("./DeviceUtils", () => ({ isAndroid: vi.fn(() => false), isIOS: vi.fn(() => false) }));
+vi.mock("./DeviceUtils", () => ({
+    isAndroid: vi.fn(() => false),
+    isIOS: vi.fn(() => false),
+    isWebKit: vi.fn(() => false),
+}));
 vi.mock("./CodecPerformance", async () => ({
     codecPerformance: vi.fn(() => undefined),
     retryGranted: vi.fn(() => false),

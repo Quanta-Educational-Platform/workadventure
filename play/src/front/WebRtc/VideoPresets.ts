@@ -1,6 +1,6 @@
 import { get } from "svelte/store";
 import { codecPerformance, demotedCodecStore, retryGranted, type CodecDirection } from "./CodecPerformance";
-import { isAndroid, isIOS } from "./DeviceUtils";
+import { isAndroid, isIOS, isWebKit } from "./DeviceUtils";
 
 export type VideoQualitySetting = "low" | "recommended" | "high";
 
@@ -25,6 +25,9 @@ export type VideoCodec = "av1" | "vp9" | "h264" | "vp8";
  *
  * A codec that could not keep up during this session (demotedCodecStore) is out, with every codec above it. The floor
  * stays: P2P keeps H.264, which only LiveKit demotes.
+ *
+ * WebKit sends VP8 to LiveKit whatever its hardware: mid-call it moves its H.264 stream between the profiles it offered,
+ * a payload type change LiveKit cannot follow, and viewers are left with "No video stream received".
  */
 export function preferredVideoCodecs(
     category: "video" | "screenSharing",
@@ -33,6 +36,9 @@ export function preferredVideoCodecs(
     pixels: number,
     transport: "P2P" | "Livekit",
 ): VideoCodec[] {
+    if (transport === "Livekit" && direction === "encode" && isWebKit()) {
+        return ["vp8"];
+    }
     const mobile = isAndroid() || isIOS();
     // Track Egress cannot write AV1, regardless of the room UI or who starts recording.
     const av1 = transport !== "Livekit";

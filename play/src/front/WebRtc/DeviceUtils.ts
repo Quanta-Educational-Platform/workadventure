@@ -36,6 +36,14 @@ export function isSafari(): boolean {
     return getNavigatorType() === NavigatorType.safari;
 }
 
+/**
+ * Safari and every iOS browser. Unlike isSafari(), it never throws on an unknown user agent.
+ */
+export function isWebKit(): boolean {
+    const userAgent = navigator.userAgent;
+    return userAgent.includes("AppleWebKit") && !/Chrome|Chromium|Android/.test(userAgent);
+}
+
 export function isMac(): boolean {
     const nav = navigator as Navigator & { userAgentData?: { platform: string } };
     if (nav.userAgentData?.platform) {
