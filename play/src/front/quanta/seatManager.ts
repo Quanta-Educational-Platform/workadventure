@@ -3,7 +3,7 @@
 import type { Character } from "../Phaser/Entity/Character";
 import type { GameScene } from "../Phaser/Game/GameScene";
 import type { Player } from "../Phaser/Player/Player";
-import { furnitureSeatAreas, placement, SEAT_VARIABLE, SeatController, SeatIndex, type SeatAction } from "./seats";
+import { furnitureSeatAreas, isOfficeMap, placement, SEAT_VARIABLE, SeatController, SeatIndex, type SeatAction } from "./seats";
 
 /**
  * Seats come from the map's areas and from the seating pieces placed with the map editor, both of which the editor can
@@ -55,7 +55,7 @@ export class SeatManager {
     /** What another player's seat variable now says; one just come into view is shown seated at once. */
     showRemote(character: Character, value: unknown, instant = false): void {
         const seat = typeof value === "string" ? this.seats(this.scene.time.now).get(value) : undefined;
-        if (seat) character.sitOn(placement(seat), !instant);
+        if (seat) character.sitOn(placement(seat, this.office), !instant);
         else character.standUp();
     }
 
@@ -65,12 +65,16 @@ export class SeatManager {
         const variables = this.scene.getPlayerVariablesManager();
         const options = { public: true, persist: false, scope: "room" } as const;
         if (action.type === "sit") {
-            player.sitOnSeat(placement(action.seat));
+            player.sitOnSeat(placement(action.seat, this.office));
             variables?.setVariableFromApp(SEAT_VARIABLE, action.seat.id, options);
         } else {
             player.standUp();
             variables?.setVariableFromApp(SEAT_VARIABLE, null, options);
         }
+    }
+
+    private get office(): boolean {
+        return isOfficeMap(this.scene.mapUrlFile);
     }
 
     private seats(now: number): SeatIndex {

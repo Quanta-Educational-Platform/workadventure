@@ -3656,8 +3656,8 @@ html.quanta-ui[data-quanta-stage] #game > canvas {
     pointer-events: none;
 }
 
-/* The layout already stops at the open chat's column; the tiles start beside the first one, level with it. The
-   layout and the row start a little in already (12px and 4px). */
+/* The layout already stops at the open chat's column. The tiles stand in the middle of the strip (safe: a row longer than
+   the strip still starts at its left edge and scrolls). The layout and the row start a little in already (12px and 4px). */
 html.quanta-ui[data-quanta-strip] .presentation-layout {
     padding-top: 0;
     padding-left: calc(var(--quanta-stage-lead, 199px) + var(--quanta-stage-gap, 12px) - 4px);
@@ -3666,7 +3666,7 @@ html.quanta-ui[data-quanta-strip] .presentation-layout {
 
 html.quanta-ui[data-quanta-strip] #cameras-container {
     margin-top: 0;
-    justify-content: flex-start;
+    justify-content: safe center;
     gap: var(--quanta-stage-gap, 12px);
 }
 
@@ -4218,4 +4218,72 @@ html.quanta-ui .quanta-text-messages {
     right: auto;
     width: calc(var(--quanta-room-w, 100vw) - 24px);
     transform: translateX(-50%);
+}
+
+/* The simple editor (MapEditor.svelte, FurniturePanel.svelte): its panel carries the title, the Furniture and Zones
+   tabs and the way out, so WA's tool column goes. */
+html.quanta-ui #map-editor-container:has(.q-editor-head) > div:first-child {
+    display: none;
+}
+
+html.quanta-ui #map-editor-right .sidebar:has(.q-editor-head) {
+    gap: 12px;
+}
+
+html.quanta-ui .q-editor-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: -4px -8px 0 0;
+}
+
+html.quanta-ui .q-editor-head h2 {
+    margin: 0;
+    color: #e3e3e3;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 28px;
+}
+
+html.quanta-ui .q-editor-close {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: #c4c7c5;
+    cursor: pointer;
+}
+
+html.quanta-ui .q-editor-close:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+html.quanta-ui .q-editor-tabs {
+    display: flex;
+    padding: 3px;
+    border-radius: 9999px;
+    background: #272b33;
+}
+
+html.quanta-ui .q-editor-tabs button {
+    flex: 1;
+    margin: 0;
+    padding: 6px 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: #c4c7c5;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+html.quanta-ui .q-editor-tabs button.on {
+    background: #e3e3e3;
+    color: #1b1e23;
+    font-weight: 500;
 }

@@ -398,6 +398,7 @@ export class SocketManager {
                     }
                     gaugeManager.incNbRoomGauge();
                     this.resolvedRooms.set(roomId, gameRoom);
+                    console.info(`[quanta] room opened ${roomId}`);
                     return gameRoom;
                 })
                 .catch((e) => {
@@ -1040,6 +1041,13 @@ export class SocketManager {
     }
 
     public cleanupRoomIfEmpty(room: GameRoom): void {
+        // quanta: rooms are keyed by URL, so a late leave from a room that was already emptied and reopened (a
+        // replaced tab's stream times out 2 minutes later) would otherwise delete the live room under everyone in
+        // it: their positions stop reaching each other and new joiners reuse user ids.
+        if (this.resolvedRooms.get(room.roomUrl) !== room) {
+            console.info(`[quanta] room cleanup skipped: ${room.roomUrl} was already closed and reopened`);
+            return;
+        }
         if (room.isEmpty()) {
             this.roomsPromises.delete(room.roomUrl);
             this.resolvedRooms.get(room.roomUrl)?.destroy();
@@ -1047,7 +1055,7 @@ export class SocketManager {
             if (deleted) {
                 gaugeManager.decNbRoomGauge();
             }
-            debug('Room is empty. Deleting room "%s"', room.roomUrl);
+            console.info(`[quanta] room closed ${room.roomUrl} (empty)`);
         }
     }
 

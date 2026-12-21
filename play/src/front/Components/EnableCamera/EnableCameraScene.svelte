@@ -16,6 +16,8 @@
         speakerSelectedStore,
         localStreamStore,
         rawLocalStreamStore,
+        cameraAccessIssueStore,
+        microphoneAccessIssueStore,
     } from "../../Stores/MediaStore";
     import type { Game } from "../../Phaser/Game/Game";
     import { LL, locale } from "../../../i18n/i18n-svelte";
@@ -27,6 +29,8 @@
     import { QL } from "../../quanta/i18n";
     import Icon from "../../quanta/Icon.svelte";
     import { permissionPromptPending, permissionPromptPlace } from "../../quanta/permissionPrompt";
+    import PreJoin from "../../quanta/PreJoin.svelte";
+    import { markPrejoinPassed } from "../../quanta/prejoinGate";
 
     import bgMap from "../images/map-exemple.webp";
     import Button from "../UI/Button.svelte";
@@ -98,6 +102,55 @@
         }
     }
 
+    // quanta: the waiting room's two buttons: what they show is what the room is entered with. Both start off.
+    let cameraOn = $state(false);
+    let microphoneOn = $state(false);
+    let level = $derived.by(() => {
+        const spectrum = $localVolumeStore ?? [];
+        if (!microphoneOn || spectrum.length === 0) return 0;
+        return Math.min(1, spectrum.reduce((sum, value) => sum + value, 0) / spectrum.length / 40);
+    });
+    const roomName = gameManager.currentStartedRoom?.roomName ?? "";
+    const userName = gameManager.getPlayerName() ?? localUserStore.getName() ?? "";
+
+    // A device the browser refuses or does not have turns its button back off; the tile says why.
+    // Any other failure (held by another app, not supported) turns the request off without naming a reason.
+    let cameraFailed = $state(false);
+    let microphoneFailed = $state(false);
+    $effect(() => {
+        if (($cameraAccessIssueStore || !$requestedCameraState) && cameraOn) {
+            cameraOn = false;
+            cameraFailed = true;
+            requestedCameraState.disableWebcam();
+        }
+    });
+    $effect(() => {
+        if (($microphoneAccessIssueStore || !$requestedMicrophoneState) && microphoneOn) {
+            microphoneOn = false;
+            microphoneFailed = true;
+            requestedMicrophoneState.disableMicrophone();
+        }
+    });
+
+    function toggleCamera() {
+        cameraOn = !cameraOn;
+        cameraFailed = false;
+        if (cameraOn) {
+            // Asked again: the browser's answer may have changed since (allowed from the address bar).
+            cameraAccessIssueStore.set(null);
+            requestedCameraState.enableWebcam();
+        } else requestedCameraState.disableWebcam();
+    }
+
+    function toggleMicrophone() {
+        microphoneOn = !microphoneOn;
+        microphoneFailed = false;
+        if (microphoneOn) {
+            microphoneAccessIssueStore.set(null);
+            requestedMicrophoneState.enableMicrophone();
+        } else requestedMicrophoneState.disableMicrophone();
+    }
+
     function submit() {
         // Picking a device or "Disable" is applied at click time (see handleSelect*). Re-applying the displayed
         // selection here would turn off a device whose track is not delivered yet, and pin the browser's default device
@@ -105,12 +158,15 @@
         // no preference, follow the system default.
         localUserStore.setPreferredVideoInputDevice(localUserStore.getPreferredVideoInputDevice() ?? "");
         localUserStore.setPreferredAudioInputDevice(localUserStore.getPreferredAudioInputDevice() ?? "");
-        // quanta: this page only checks the devices; a class is entered with both off (quanta/joinMedia.ts).
+        // quanta: the room is entered as the waiting room's two buttons show (both start off, quanta/joinMedia.ts).
         if (QUANTA_UI) {
             batchGetUserMediaStore.startBatch();
-            requestedCameraState.disableWebcam();
-            requestedMicrophoneState.disableMicrophone();
+            if (cameraOn) requestedCameraState.enableWebcam();
+            else requestedCameraState.disableWebcam();
+            if (microphoneOn) requestedMicrophoneState.enableMicrophone();
+            else requestedMicrophoneState.disableMicrophone();
             batchGetUserMediaStore.commitChanges();
+            markPrejoinPassed();
         }
         enableCameraScene.login();
     }
@@ -143,6 +199,17 @@
     });
 
     onMount(() => {
+        // quanta: the waiting room starts quiet; its buttons turn the camera and microphone on. The devices are
+        // allowed here (as the stock page does), only not asked for yet.
+        if (QUANTA_UI) {
+            batchGetUserMediaStore.startBatch();
+            myCameraStore.set(true);
+            myMicrophoneStore.set(true);
+            requestedCameraState.disableWebcam();
+            requestedMicrophoneState.disableMicrophone();
+            batchGetUserMediaStore.commitChanges();
+            return;
+        }
         //init the component to enable webcam and microphone
         batchGetUserMediaStore.startBatch();
         myCameraStore.set(true);
@@ -201,6 +268,43 @@
     /* eslint-disable svelte/no-at-html-tags */
 </script>
 
+{#if QUANTA_UI}
+    <PreJoin
+        {roomName}
+        {userName}
+        stream={$localStreamStore.type === "success" ? $localStreamStore.stream : undefined}
+        {cameraOn}
+        {microphoneOn}
+        {level}
+        cameraIssue={$cameraAccessIssueStore ?? (cameraFailed ? "failed" : null)}
+        microphoneIssue={$microphoneAccessIssueStore ?? (microphoneFailed ? "failed" : null)}
+        cameras={$cameraListStore ?? []}
+        microphones={$microphoneListStore ?? []}
+        speakers={$speakerListStore ?? []}
+        cameraId={selectedCamera ?? localUserStore.getPreferredVideoInputDevice()}
+        microphoneId={selectedMicrophone ?? localUserStore.getPreferredAudioInputDevice()}
+        speakerId={$speakerSelectedStore}
+        permissionHint={permissionPending && (cameraOn || microphoneOn) && $localStreamStore.type !== "success"
+            ? promptPlace === "addressBar"
+                ? $QL.permissionPromptAddressBar()
+                : $QL.permissionPromptDialog()
+            : null}
+        ontogglecamera={toggleCamera}
+        ontogglemicrophone={toggleMicrophone}
+        onselectcamera={(id) => {
+            cameraOn = true;
+            cameraFailed = false;
+            handleSelectCamera(id);
+        }}
+        onselectmicrophone={(id) => {
+            microphoneOn = true;
+            microphoneFailed = false;
+            handleSelectMicrophone(id);
+        }}
+        onselectspeaker={handleSelectSpeaker}
+        onjoin={submit}
+    />
+{:else}
 <form
     class="enableCameraScene pointer-events-auto relative z-30 m-0 px-2"
     onsubmit={(event) => {
@@ -334,6 +438,7 @@
 </form>
 <div class="fixed start-0 top-0 w-dvw h-dvh bg-cover z-10" style="background-image: url('{sceneBg}');"></div>
 <div class="fixed start-0 top-0 w-dvw h-dvh bg-contrast/80 z-20" style="background-color: '{bgColor}';"></div>
+{/if}
 
 <style>
     .enableCameraScene {

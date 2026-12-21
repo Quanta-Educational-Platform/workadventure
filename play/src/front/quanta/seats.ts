@@ -138,8 +138,27 @@ export function seatOf(area: Pick<AreaData, "name" | "x" | "y" | "width" | "heig
     return { id: name, facing, x: area.x + area.width / 2, y: area.y + area.height / 2 - FEET_OFFSET_Y };
 }
 
-export function placement(seat: Seat): SeatPlacement {
-    return { ...seat, pose: SEAT_POSES[seat.facing] };
+/** The office map (its template), whose chairs have taller backs than the classrooms'. */
+export function isOfficeMap(mapUrl: string | undefined): boolean {
+    return !!mapUrl && /quanta_office/.test(mapUrl);
+}
+
+/**
+ * The office's chair backs stand taller: someone sitting turned away (up, up-left, up-right) is raised this much
+ * further, so their head and shoulders show over the back rather than only their hair.
+ */
+const OFFICE_BACK_RAISE = 8;
+
+export function placement(seat: Seat, office = false): SeatPlacement {
+    const pose = SEAT_POSES[seat.facing];
+    if (!office || !seat.facing.startsWith("up")) return { ...seat, pose };
+    return {
+        ...seat,
+        pose: {
+            frame: { ...pose.frame, y: pose.frame.y - OFFICE_BACK_RAISE },
+            standing: { ...pose.standing, y: pose.standing.y - OFFICE_BACK_RAISE },
+        },
+    };
 }
 
 const CELL = 32;

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/svelte";
+import { keepHashForLogin, restoreHashAfterLogin } from "../quanta/returnHash";
 import { BOT } from "../quanta/botMode";
 import { get } from "svelte/store";
 import type { ErrorApiErrorData, ErrorApiRetryData, ErrorApiUnauthorizedData } from "@workadventure/messages";
@@ -101,6 +102,7 @@ class ConnectionManager {
             return null;
         }
         analyticsClient.trackAdminEvent("auth.logged_sso");
+        keepHashForLogin();
         const redirectUrl = new URL("login-screen", ABSOLUTE_PUSHER_URL);
         redirectUrl.searchParams.append("playUri", this._currentRoom.key);
         if (manuallyTriggered) {
@@ -216,6 +218,7 @@ class ConnectionManager {
         if (token != undefined) {
             this.authToken = token;
             localUserStore.setAuthToken(token);
+            restoreHashAfterLogin();
 
             //clean token of url
             urlParams.delete("token");
