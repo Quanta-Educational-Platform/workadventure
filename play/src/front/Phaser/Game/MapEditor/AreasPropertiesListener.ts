@@ -1,3 +1,5 @@
+import { isOfficeMap } from "../../../quanta/seats";
+import { officeRoomCallAvailableStore, officeRoomCallStore } from "../../../quanta/officeRoomCall";
 import * as Phaser from "phaser";
 import { v4 as uuidv4 } from "uuid";
 import type {
@@ -248,6 +250,11 @@ export class AreasPropertiesListener {
 
     constructor(scene: GameScene) {
         this.scene = scene;
+        if (QUANTA_UI) {
+            // Every visit starts in the office's call, the megaphone on.
+            officeRoomCallStore.set(true);
+            this.quantaOfficeCallUnsubscribe = officeRoomCallStore.subscribe((on) => this.quantaSetOfficeRoomCall(on));
+        }
         this.interactHighlights = QUANTA_UI ? new InteractHighlights(scene) : undefined;
         if (QUANTA_UI) {
             this.spotMarks = new SpotMarks(scene, () => scene.getGameMapFrontWrapper().getTileDimensions());
@@ -1224,7 +1231,54 @@ export class AreasPropertiesListener {
         }
     }
 
+    // quanta: the office's whole-room call can be left and rejoined (officeRoomCall.ts): its area is then stood in
+    // without being joined, and the room's usual small groups apply.
+    private quantaLivekitInside: LivekitRoomPropertyData | undefined;
+    private quantaLivekitJoined = false;
+    private quantaOfficeCallUnsubscribe: (() => void) | undefined;
+
+    private quantaSetOfficeRoomCall(on: boolean): void {
+        const property = this.quantaLivekitInside;
+        if (!property || !isOfficeMap(this.scene.mapUrlFile)) return;
+        if (on && !this.quantaLivekitJoined) {
+            this.quantaLivekitJoined = true;
+            this.joinLivekitRoom(property, new AbortController().signal).catch((e) => {
+                if (e instanceof AbortError) return;
+                console.error(e);
+                Sentry.captureException(e);
+            });
+        } else if (!on && this.quantaLivekitJoined) {
+            this.quantaLivekitJoined = false;
+            this.leaveLivekitRoom(property).catch((e) => {
+                console.error(e);
+                Sentry.captureException(e);
+            });
+        }
+    }
+
     private async handleLivekitRoomPropertyOnEnter(
+        property: LivekitRoomPropertyData,
+        abortSignal: AbortSignal,
+    ): Promise<void> {
+        if (!QUANTA_UI) return this.joinLivekitRoom(property, abortSignal);
+        this.quantaLivekitInside = property;
+        const office = isOfficeMap(this.scene.mapUrlFile);
+        officeRoomCallAvailableStore.set(office);
+        if (office && !get(officeRoomCallStore)) return;
+        this.quantaLivekitJoined = true;
+        return this.joinLivekitRoom(property, abortSignal);
+    }
+
+    private async handleLivekitRoomPropertyOnLeave(property: LivekitRoomPropertyData): Promise<void> {
+        if (!QUANTA_UI) return this.leaveLivekitRoom(property);
+        this.quantaLivekitInside = undefined;
+        officeRoomCallAvailableStore.set(false);
+        if (!this.quantaLivekitJoined) return;
+        this.quantaLivekitJoined = false;
+        return this.leaveLivekitRoom(property);
+    }
+
+    private async joinLivekitRoom(
         property: LivekitRoomPropertyData,
         abortSignal: AbortSignal,
     ): Promise<void> {
@@ -1538,7 +1592,7 @@ export class AreasPropertiesListener {
         area?.unHighLightArea();
     }
 
-    private async handleLivekitRoomPropertyOnLeave(property: LivekitRoomPropertyData): Promise<void> {
+    private async leaveLivekitRoom(property: LivekitRoomPropertyData): Promise<void> {
         const roomID = property.roomName.trim().length === 0 ? property.id : property.roomName;
         const roomName = Jitsi.slugifyJitsiRoomName(roomID, this.scene.roomUrl, false);
 
@@ -2318,6 +2372,9 @@ export class AreasPropertiesListener {
      * Must be called when the AreasPropertiesListener is no longer needed to prevent memory leaks.
      */
     public destroy(): void {
+        this.quantaOfficeCallUnsubscribe?.();
+        this.quantaOfficeCallUnsubscribe = undefined;
+        if (QUANTA_UI) officeRoomCallAvailableStore.set(false);
         // Unsubscribe from variable changes (inner subscription)
         if (this._variableChangesSubscription) {
             this._variableChangesSubscription();

@@ -79,6 +79,7 @@
     import RaiseHandSpacePicker, { type RaiseHandSpaceEntry } from "../Components/PopUp/RaiseHandSpacePicker.svelte";
     import { gameSceneIsLoadedStore } from "../Stores/GameSceneStore";
     import { effectiveMicrophoneStateStore, effectiveCameraStateStore } from "../Stores/MediaStore";
+    import { officeRoomCallAvailableStore, officeRoomCallStore } from "./officeRoomCall";
     import { cameraHeldStore } from "./moderationBridge";
     import { screenSharingLocalStreamStore } from "../Stores/ScreenSharingStore";
     import { dismissWeakLinkNotice, turnCameraBackOn, weakLinkNoticeStore } from "../Livekit/WeakLinkNotice";
@@ -1144,6 +1145,24 @@
             <div class="qd-buttons">
                 <!-- In a narrow room the row has no ground beside the dock: the indicator is the dock's first cell. -->
                 <span class="qd-rec-inline"><RoomRecordingIndicator size="cell" /></span>
+                <!-- The office's megaphone (officeRoomCall.ts): on, the whole office is one call; off, the usual small groups. -->
+                {#if $officeRoomCallAvailableStore}
+                    <div class="qd-on-air" data-fold="office-call" transition:grow>
+                        <button
+                            type="button"
+                            class="qd-button"
+                            class:live={$officeRoomCallStore}
+                            aria-pressed={$officeRoomCallStore}
+                            aria-label={$officeRoomCallStore ? $QL.officeRoomCallOn() : $QL.officeRoomCallOff()}
+                            data-tip={$officeRoomCallStore ? $QL.officeRoomCallOn() : $QL.officeRoomCallOff()}
+                            data-testid="office-room-call-button"
+                            onclick={() => officeRoomCallStore.update((on) => !on)}
+                        >
+                            <Icon name="campaign" />
+                        </button>
+                        <span class="qd-divider" aria-hidden="true"></span>
+                    </div>
+                {/if}
                 <!-- On air to the whole class (podium or a megaphone spot): a floor given is handed back with the hand.
                      Staff have it at all times, to speak to the class from anywhere. -->
                 {#if onAir || canSpeakToClass || canGoToSpot || onSpotTrip}
