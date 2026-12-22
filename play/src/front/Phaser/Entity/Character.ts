@@ -141,7 +141,7 @@ export abstract class Character extends Container implements OutlineableInterfac
     private wokaLease: WokaLease | undefined;
     protected readonly facing = new FacingTracker(PositionMessage_Direction.DOWN);
     private readonly syncDisplayPositionWithPhysics = (): void => {
-        this.setDepthIfNeeded(this.y + 16);
+        this.setDepthIfNeeded(this.feetDepth());
         this.updateUsernameDisplayPosition();
     };
 
@@ -283,7 +283,7 @@ export abstract class Character extends Container implements OutlineableInterfac
         body.setSize(CHARACTER_BODY_WIDTH, CHARACTER_BODY_HEIGHT); //edit the hitbox to better match the character model
         body.setOffset(CHARACTER_BODY_OFFSET_X, CHARACTER_BODY_OFFSET_Y);
         this.scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncDisplayPositionWithPhysics);
-        this.setDepthIfNeeded(this.y + 16);
+        this.setDepthIfNeeded(this.feetDepth());
     }
 
     private waitAndGetSnapshot(): Promise<string> {
@@ -314,6 +314,15 @@ export abstract class Character extends Container implements OutlineableInterfac
                     resolve(defaultWoka);
                 });
         });
+    }
+
+    /**
+     * quanta: a woka is drawn at its feet. Sat facing away it is always behind its chair's back: a back drawn at the
+     * seat's own line otherwise fell in front of or behind the sitter depending on which side they came from.
+     */
+    private feetDepth(): number {
+        const feet = this.y + 16;
+        return this.seat?.facing.startsWith("up") ? feet - 1 : feet;
     }
 
     private setDepthIfNeeded(depth: number): void {
@@ -659,7 +668,7 @@ export abstract class Character extends Container implements OutlineableInterfac
 
     setPosition(x: number, y: number): this {
         super.setPosition(Math.round(x), Math.round(y));
-        this.setDepth(this.y + 16);
+        this.setDepth(this.feetDepth());
         this.usernameDisplay?.setPlayerDepth(this.depth);
         this.updateUsernameDisplayPosition();
         this.movedSubject?.next({ x: this.x, y: this.y });
